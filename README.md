@@ -14,8 +14,10 @@ On iPhone, open that URL in Safari and choose **Share → Add to Home Screen**. 
 
 ## Data and the trial
 
-The app saves records in the current browser or installed app's storage. Use **Backups → Export JSON** and **Import JSON** to transfer entries. A matching ID with different edits causes the import to stop without changing your entries. Keep backup files private. Automatic cross-device synchronization requires a separate authenticated data store.
+The app saves records in the current browser or installed app's storage. Use **Manage data → Export JSON** and **Import JSON** to transfer entries. A matching ID with different edits causes the import to stop without changing your entries. Keep backup files private. Automatic cross-device synchronization requires a separate authenticated data store.
 
-For the trial, add one application, edit it, reopen the app, and verify the changes persisted. Export the test record if you want to check transfer to another device. Review the layout and fields before importing any remaining records.
+Existing browser records and version 1 JSON backups are read in the new format. Each legacy interview, interaction, and follow-up becomes an activity. The application stays in the same browser storage.
+
+**Manage data → Review CSV import** matches columns and previews selectable rows before saving. Use ISO dates or month/day/year dates, and 24-hour interview times in HH:MM. Possible duplicates are deselected by default.
 
 When shipping app-shell changes, increment the cache version in `sw.js`.

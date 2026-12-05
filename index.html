@@ -3,62 +3,91 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#292d32">
+<meta name="theme-color" content="#211c2b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css">
-<script defer src="app.js"></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script defer src="app.js?v=2"></script>
 <title>Job Search Tracker</title>
 </head>
 <body>
-<header><div class="wrap toolbar"><span class="brand"><img src="icon-192.png" width="32" height="32" alt=""> Career Search</span><button id="theme" type="button">Light mode</button></div></header>
+<nav class="rail" aria-label="Workspace"><a class="mark" href="#top" aria-label="Career Search home">CS</a><a href="#applications" aria-label="Applications" title="Applications">▤</a><a href="#attention" aria-label="Needs attention" title="Needs attention">✓</a></nav>
+<header id="top"><div class="wrap toolbar"><span class="brand">Career Search</span><div class="tools"><button id="theme" type="button">Light mode</button><button id="data" type="button">Manage data</button></div></div></header>
 <main class="wrap">
-<section class="hero toolbar"><div><h1>Job Search Tracker</h1><p>Track applications, interviews, and follow-ups.</p></div><button class="primary" id="add">＋ Add application</button></section>
+<div class="hero toolbar"><h1>Job Search Tracker</h1><button class="primary" id="add">＋ Add application</button></div>
 <p id="message" role="status" aria-live="polite" hidden></p>
 <section class="metrics" aria-label="Application totals">
-<div class="panel"><span>Total applications</span><strong id="total">0</strong></div>
-<div class="panel"><span>Active</span><strong id="active">0</strong></div>
-<div class="panel"><span>Interviews scheduled</span><strong id="scheduled">0</strong></div>
-<div class="panel"><span>Follow-ups due</span><strong id="due">0</strong></div>
+<div class="panel"><span>Active applications</span><strong id="active">0</strong></div>
+<div class="panel"><span>Interviewing</span><strong id="interviewing">0</strong></div>
+<div class="panel"><span>Offers</span><strong id="offers">0</strong></div>
 </section>
-<div class="overview">
-<section class="panel"><h2>Applications by track</h2><div id="tracks"></div></section>
-<section class="panel"><h2>Upcoming interviews</h2><div id="upcoming"></div></section>
-</div>
-<section class="panel applications">
-<div class="toolbar"><h2>Applications <span id="count"></span></h2><details><summary>Backups</summary><div class="backup"><p>Entries are saved on this device. Export a backup and import it on your other device to transfer entries.</p><button id="export">Export JSON</button> <button id="import">Import JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div></details></div>
+<div class="workspace">
+<section class="panel applications" id="applications">
+<div class="toolbar"><h2 tabindex="-1" id="applicationsHeading">Applications <span id="count"></span></h2></div>
+<div id="views" class="views" role="group" aria-label="Application view"></div>
 <div class="filters">
 <label>Search<input id="search" type="search" placeholder="Employer, role, or location"></label>
-<label>Status<select id="statusFilter"><option value="">All statuses</option></select></label>
+<label>Stage<select id="statusFilter"><option value="">All stages</option></select></label>
 <label>Track<select id="trackFilter"><option value="">All tracks</option></select></label>
+<label>Sort<select id="sort"><option value="next">Next action</option><option value="newest">Application date</option><option value="company">Company</option></select></label>
 </div>
 <div id="results"></div>
 </section>
+<section class="panel attention" id="attention"><h2 tabindex="-1">Needs attention</h2><div id="queue"></div></section>
+<section class="panel tracks" id="breakdown"><h2>Career tracks</h2><div id="tracks"></div></section>
+</div>
 </main>
-<dialog id="editor">
+<dialog id="editor" aria-labelledby="editorTitle">
 <form id="form">
 <h2 id="editorTitle">Add application</h2>
 <div class="form-grid">
 <label>Company<input name="company" required maxlength="160" autofocus></label>
 <label>Position<input name="position" required maxlength="160"></label>
+<label>Stage<select name="status"></select></label>
+<label id="outcomeLabel" hidden>Outcome<select name="outcome"><option value="">Choose outcome</option></select></label>
+<label>Application date<input name="applied" type="date"></label>
+</div>
+<details id="more"><summary>More details</summary><div class="form-grid">
 <label>Track<select name="track"></select></label>
-<label>Status<select name="status"></select></label>
 <label>Location<input name="location" maxlength="160"></label>
 <label>Work arrangement<select name="arrangement"><option></option><option>On-site</option><option>Hybrid</option><option>Remote</option></select></label>
 <label>Compensation<input name="pay" placeholder="$25/hour" maxlength="100"></label>
-<label>Application date<input name="applied" type="date"></label>
-<label>Last interaction<select name="interaction"><option></option><option>Application Submission</option><option>Recruiter Contact</option><option>Phone Interview</option><option>Interview Scheduled</option><option>Interview Accepted</option><option>Follow-Up Email</option><option>Offer</option><option>Rejection</option><option>Other</option></select></label>
-<label>Interaction date<input name="interactionDate" type="date"></label>
-<label>Interview date<input name="interview" type="date"></label>
-<label>Interview time (ET)<input name="time" type="time"></label>
-<label>Planned follow-up<input name="followUp" type="date"></label>
 <label>Posting link<input name="url" type="url" placeholder="https://" maxlength="2000"></label>
 <label class="wide">Notes<textarea name="notes" rows="3" maxlength="4000"></textarea></label>
-</div>
+</div></details>
+<p><a id="posting" target="_blank" rel="noopener noreferrer" hidden>Open posting ↗</a></p>
+<section id="history" hidden><h3>Activity history</h3><div id="timeline"></div><button type="button" id="log">＋ Log activity</button></section>
 <p id="formMessage" role="alert" hidden></p>
 <div class="toolbar actions"><button type="button" id="archive">Archive</button><div><button type="button" id="cancel">Cancel</button> <button class="primary">Save application</button></div></div>
-</form>
+</form></dialog>
+<dialog id="activity" aria-labelledby="activityTitle">
+<form id="activityForm">
+<h2 id="activityTitle">Log activity</h2>
+<div class="form-grid">
+<label>Activity<select name="kind"><option>Interview</option><option>Follow-up</option><option>Other</option></select></label>
+<label>Date<input name="date" type="date" required></label>
+<label id="timeLabel">Time (ET)<input name="time" type="time"></label>
+<label id="roundLabel">Round / format<input name="round" maxlength="160" placeholder="Round 2, phone screen"></label>
+<label id="contactLabel">Contact<input name="contact" maxlength="160"></label>
+<label id="locationLabel">Location or meeting link<input name="location" maxlength="2000"></label>
+<label class="wide">Notes<textarea name="notes" maxlength="4000" rows="2"></textarea></label>
+<label id="completedLabel"><span><input name="done" type="checkbox"> Completed</span></label>
+</div>
+<p id="activityMessage" role="alert" hidden></p>
+<div class="toolbar actions"><span></span><div><button type="button" data-close="activity">Cancel</button> <button class="primary">Save activity</button></div></div>
+</form></dialog>
+<dialog id="dataDialog" aria-labelledby="dataTitle">
+<h2 id="dataTitle">Manage data</h2><p>Records are saved in this browser. Use a JSON backup to transfer them between devices.</p>
+<div class="tools data-tools"><button id="export">Export JSON</button><button id="import">Import JSON</button><button id="csv">Review CSV import</button><button id="showArchived">View archive</button></div>
+<input id="file" type="file" accept=".json,application/json" hidden><input id="csvFile" type="file" accept=".csv,text/csv" hidden>
+<p id="dataMessage" role="status" hidden></p><button type="button" data-close="dataDialog">Close</button>
 </dialog>
+<dialog id="csvDialog" aria-labelledby="csvTitle">
+<h2 id="csvTitle">Review CSV import</h2><p>Match columns, then select the rows you want to add. Existing records stay in place.</p>
+<form id="csvForm"><div class="form-grid" id="mapping"></div><button type="button" id="previewCsv">Preview rows</button>
+<div id="csvRows"></div><p id="csvMessage" role="alert" hidden></p>
+<div class="toolbar actions"><span></span><div><button type="button" data-close="csvDialog">Cancel</button> <button class="primary" id="commitCsv" disabled>Import selected</button></div></div>
+</form></dialog>
 </body></html>
