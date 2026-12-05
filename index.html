@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#292d32">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+<title>Job Search Tracker</title>
+</head>
+<body>
+<header><div class="wrap toolbar"><span class="brand"><img src="icon-192.png" width="32" height="32" alt=""> Career Search</span><button id="theme" type="button">Light mode</button></div></header>
+<main class="wrap">
+<section class="hero toolbar"><div><h1>Job Search Tracker</h1><p>Track applications, interviews, and follow-ups.</p></div><button class="primary" id="add">＋ Add application</button></section>
+<p id="message" role="status" aria-live="polite" hidden></p>
+<section class="metrics" aria-label="Application totals">
+<div class="panel"><span>Total applications</span><strong id="total">0</strong></div>
+<div class="panel"><span>Active</span><strong id="active">0</strong></div>
+<div class="panel"><span>Interviews scheduled</span><strong id="scheduled">0</strong></div>
+<div class="panel"><span>Follow-ups due</span><strong id="due">0</strong></div>
+</section>
+<div class="overview">
+<section class="panel"><h2>Applications by track</h2><div id="tracks"></div></section>
+<section class="panel"><h2>Upcoming interviews</h2><div id="upcoming"></div></section>
+</div>
+<section class="panel applications">
+<div class="toolbar"><h2>Applications <span id="count"></span></h2><details><summary>Backups</summary><div class="backup"><p>Entries are saved on this device. Export a backup and import it on your other device to transfer entries.</p><button id="export">Export JSON</button> <button id="import">Import JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div></details></div>
+<div class="filters">
+<label>Search<input id="search" type="search" placeholder="Employer, role, or location"></label>
+<label>Status<select id="statusFilter"><option value="">All statuses</option></select></label>
+<label>Track<select id="trackFilter"><option value="">All tracks</option></select></label>
+</div>
+<div id="results"></div>
+</section>
+</main>
+<dialog id="editor">
+<form id="form">
+<h2 id="editorTitle">Add application</h2>
+<div class="form-grid">
+<label>Company<input name="company" required maxlength="160" autofocus></label>
+<label>Position<input name="position" required maxlength="160"></label>
+<label>Track<select name="track"></select></label>
+<label>Status<select name="status"></select></label>
+<label>Location<input name="location" maxlength="160"></label>
+<label>Work arrangement<select name="arrangement"><option></option><option>On-site</option><option>Hybrid</option><option>Remote</option></select></label>
+<label>Compensation<input name="pay" placeholder="$25/hour" maxlength="100"></label>
+<label>Application date<input name="applied" type="date"></label>
+<label>Last interaction<select name="interaction"><option></option><option>Application Submission</option><option>Recruiter Contact</option><option>Phone Interview</option><option>Interview Scheduled</option><option>Interview Accepted</option><option>Follow-Up Email</option><option>Offer</option><option>Rejection</option><option>Other</option></select></label>
+<label>Interaction date<input name="interactionDate" type="date"></label>
+<label>Interview date<input name="interview" type="date"></label>
+<label>Interview time (ET)<input name="time" type="time"></label>
+<label>Planned follow-up<input name="followUp" type="date"></label>
+<label>Posting link<input name="url" type="url" placeholder="https://" maxlength="2000"></label>
+<label class="wide">Notes<textarea name="notes" rows="3" maxlength="4000"></textarea></label>
+</div>
+<p id="formMessage" role="alert" hidden></p>
+<div class="toolbar actions"><button type="button" id="archive">Archive</button><div><button type="button" id="cancel">Cancel</button> <button class="primary">Save application</button></div></div>
+</form>
+</dialog>
+</body></html>
