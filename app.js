@@ -1,4 +1,4 @@
-import { connectCloud } from './cloud.js?v=5';
+import { connectCloud } from './cloud.js?v=6';
 'use strict';
 
 const key = 'career-search-tracker-v1';
@@ -717,7 +717,7 @@ function observeAccount(nextUser) {
   resetReview();
   render();
   showAccount(false, user ? 'Connecting to your tracker…' : 'Sign in with Google to open your tracker.');
-  if (!user) return;
+  if (!user) { prepareSignIn(); return; }
   stopSync = cloud.watch(user, (records, fromCache) => {
     if (nextUser !== user || (fromCache && !syncReady)) return;
     try {
@@ -740,22 +740,46 @@ function observeAccount(nextUser) {
 async function startSync() {
   try {
     cloud = await connectCloud();
-    $('signIn').disabled = false;
     cloud.observeUser(observeAccount);
   } catch {
     message('syncStatus', 'Could not load Google sign-in. Check your connection and reload.');
   }
 }
+async function prepareSignIn() {
+  $('signIn').disabled = true;
+  $('rememberDevice').disabled = true;
+  try {
+    // Complete storage setup before the click so the popup can use the tap gesture.
+    await cloud.prepareSignIn($('rememberDevice').checked);
+    $('signIn').disabled = false;
+  } catch {
+    message('syncStatus', 'Sign-in could not access browser storage. Open the tracker in Safari, Chrome, or Edge.');
+    $('signInHelp').hidden = false;
+  } finally {
+    $('rememberDevice').disabled = false;
+  }
+}
+$('rememberDevice').onchange = prepareSignIn;
 $('signIn').onclick = async () => {
   $('signIn').disabled = true;
+  $('rememberDevice').disabled = true;
+  message('syncStatus', 'Opening Google sign-in…');
+  const helpTimer = setTimeout(() => {
+    if (!user) $('signInHelp').hidden = false;
+  }, 3000);
   try {
-    await cloud.signIn($('rememberDevice').checked);
+    await cloud.signIn();
   } catch (error) {
-    message('syncStatus', error.code === 'auth/popup-blocked'
-      ? 'Allow the Google sign-in pop-up or open the tracker in Safari, Chrome, or Edge.'
+    const blocked = ['auth/popup-blocked', 'auth/web-storage-unsupported',
+      'auth/operation-not-supported-in-this-environment'].includes(error.code);
+    message('syncStatus', blocked
+      ? 'This browser blocked or could not complete the Google sign-in window.'
       : 'Google sign-in did not complete. Try again.');
+    $('signInHelp').hidden = false;
   } finally {
+    clearTimeout(helpTimer);
     $('signIn').disabled = false;
+    $('rememberDevice').disabled = false;
   }
 };
 $('signOut').onclick = () => tryAction(() => cloud.signOut(), 'syncStatus');

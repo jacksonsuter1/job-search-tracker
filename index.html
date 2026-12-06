@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css?v=5">
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=6"></script>
 <title>Job Search Tracker</title>
 </head>
 <body>
@@ -19,7 +19,8 @@
 <div class="hero"><h1>Job Search Tracker</h1>
 <p id="syncStatus" role="status">Loading secure sync…</p>
 <div id="signInTools" class="tools"><button class="primary" id="signIn" type="button" disabled>Sign in with Google</button>
-<label class="remember-device"><input id="rememberDevice" type="checkbox"> Keep me signed in on this device</label></div>
+<label class="remember-device"><input id="rememberDevice" type="checkbox" disabled> Keep me signed in on this device</label>
+<p class="muted" id="signInHelp" hidden>On iPhone, open the tracker directly in Safari instead of an in-app browser or a Home Screen shortcut. If a Google tab opened, finish signing in there.</p></div>
 </div>
 <div id="trackerWorkspace" hidden>
 <div class="tools"><button class="primary" id="add">＋ Add application</button></div>

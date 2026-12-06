@@ -15,14 +15,13 @@ export async function connectCloud() {
   const app = firebase.initializeApp(config);
   const auth = authSdk.getAuth(app);
   const database = store.getFirestore(app);
+  const provider = new authSdk.GoogleAuthProvider();
+  provider.setCustomParameters({prompt: 'select_account'});
   return {
     observeUser: listener => authSdk.onAuthStateChanged(auth, listener),
-    async signIn(remember) {
-      await authSdk.setPersistence(auth, remember ? authSdk.browserLocalPersistence : authSdk.browserSessionPersistence);
-      const provider = new authSdk.GoogleAuthProvider();
-      provider.setCustomParameters({prompt: 'select_account'});
-      await authSdk.signInWithPopup(auth, provider);
-    },
+    prepareSignIn: remember => authSdk.setPersistence(auth,
+      remember ? authSdk.browserLocalPersistence : authSdk.browserSessionPersistence),
+    signIn: () => authSdk.signInWithPopup(auth, provider),
     signOut: () => authSdk.signOut(auth),
     watch(user, receive, error) {
       const records = store.collection(database, 'trackers', user.uid, 'applications');
