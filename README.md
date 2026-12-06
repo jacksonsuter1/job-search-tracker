@@ -1,6 +1,6 @@
 # Job Search Tracker
 
-A mobile-first progressive web app for tracking applications, interviews, and follow-ups. The app starts with an empty dashboard.
+A mobile-first progressive web app for tracking applications, interviews, and follow-ups. The dashboard loads the signed-in account’s applications from Cloud Firestore.
 
 ## Local preview
 
@@ -22,4 +22,9 @@ Use **Manage data → Export JSON** to keep a separate backup. Import supports v
 
 Unfinished past interviews stay in **Needs attention** until marked done or rescheduled. Open an interview to save its prep checklist or download its saved calendar event. Interviews with a time use Eastern Time. Interviews without a time export as all-day events.
 
-When shipping app-shell changes, increment the cache version in `sw.js`.
+## App icons and cache
+
+- `favicon.png` is the browser tab icon. `apple-touch-icon.png` is the iPhone Home Screen icon.
+- `icon-192.png` is used for the site’s navigation mark and the install manifest. `icon-512.png` is the larger install icon and can be masked to the platform’s preferred shape.
+- When releasing app-shell changes, increment the cache version in `sw.js` and keep its asset URLs aligned with `index.html`, `manifest.webmanifest`, and the module imports.
+- If an existing iPhone shortcut keeps its old icon, remove the shortcut and add it again from Safari after the site has updated.

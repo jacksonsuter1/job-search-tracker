@@ -1,6 +1,4 @@
 import { connectCloud } from './cloud.js?v=6';
-'use strict';
-
 const key = 'career-search-tracker-v1';
 const statuses = ['Applied', 'Interviewing', 'Offer', 'Closed'];
 const tracks = ['Project & Business Coordination', 'Operations & Supply Chain', 'Data & Reporting', 'Other'];
@@ -137,7 +135,7 @@ function button(title, action, label) {
 function update(job, transform) {
   return save(current => {
     const previous = current.find(entry => entry.id === job.id);
-    if (!previous || JSON.stringify(previous) !== JSON.stringify(job)) throw Error('This application changed. Reopen it before saving.');
+    if (!previous || !sameRecord(previous, job)) throw Error('This application changed. Reopen it before saving.');
     return current.map(entry => entry.id === job.id ? transform(entry) : entry);
   });
 }
@@ -397,9 +395,10 @@ activityForm.onsubmit = e => {
   tryAction(async () => {
     const {job,event} = activityTarget;
     const kind = activityForm.elements.kind.value;
-    const data = Object.fromEntries(new FormData(activityForm));
+    const formData = new FormData(activityForm);
+    const data = Object.fromEntries(formData);
     const activity = validateEvent({id:event?.id ?? crypto.randomUUID(), kind, date:data.date, notes:data.notes,
-      ...(kind === 'Interview' ? {time:data.time,round:data.round,contact:data.contact,location:data.location,prep:new FormData(activityForm).getAll('prep')} : {}),
+      ...(kind === 'Interview' ? {time:data.time,round:data.round,contact:data.contact,location:data.location,prep:formData.getAll('prep')} : {}),
       done:kind === 'Other' || Boolean(data.done)});
     await update(job, entry => ({
       ...entry,
@@ -647,7 +646,7 @@ $('previewCsv').onclick = () => tryAction(async () => {
   resetReview();
   const columns = Object.fromEntries(new FormData($('csvForm')));
   if (columns.company === '' || columns.position === '') throw Error('Match the Company and Position columns.');
-  const prior = load();
+  const prior = [...load()];
   for (const [i,row] of csvData.slice(1).entries()) {
     const raw = Object.fromEntries(Object.keys(csvColumns).map(key => [key,row[columns[key]]?.trim() ?? '']));
     const input = {...raw,id:crypto.randomUUID(),status:raw.status || 'Applied',

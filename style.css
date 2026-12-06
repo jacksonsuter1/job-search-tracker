@@ -15,7 +15,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);padding-left:62px}
 a{color:var(--accent)}h1,h2,h3,p{margin:0}h1{font-size:clamp(1.85rem,4vw,2.8rem);line-height:1.1;letter-spacing:-.055em}h2{font-size:1.16rem;letter-spacing:-.025em}h3{font-size:1rem}small,.muted,label, #count{color:var(--muted)}small{display:block}
 .rail{position:fixed;inset:0 auto 0 0;width:62px;background:var(--rail);border-right:1px solid var(--line);display:flex;align-items:center;flex-direction:column;gap:12px;padding:15px 0}
-.rail a{text-decoration:none;display:grid;place-items:center;width:40px;height:40px;border-radius:8px;font-size:1.05rem}.mark{background:var(--raised)}.mark{font-weight:800;font-size:.8rem!important}
+.rail a{text-decoration:none;display:grid;place-items:center;width:40px;height:40px;border-radius:8px;font-size:1.05rem}.rail .mark{overflow:hidden}.mark img{display:block}
 header{background:var(--rail);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
 header .wrap{min-height:60px}.brand{font-weight:750;letter-spacing:-.025em}.wrap{width:min(1350px,100%);padding-inline:clamp(14px,3vw,36px);margin:auto}
 .toolbar,.tools,.views,.row-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.toolbar{justify-content:space-between}.hero{padding-block:32px 20px}
