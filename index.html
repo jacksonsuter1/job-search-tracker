@@ -8,8 +8,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=3">
-<script defer src="app.js?v=2"></script>
+<link rel="stylesheet" href="style.css?v=4">
+<script defer src="app.js?v=4"></script>
 <title>Job Search Tracker</title>
 </head>
 <body>
@@ -75,14 +75,24 @@
 <label class="wide">Notes<textarea name="notes" maxlength="4000" rows="2"></textarea></label>
 <label id="completedLabel"><span><input name="done" type="checkbox"> Completed</span></label>
 </div>
+<fieldset id="prepChecklist" hidden><legend>Interview checklist</legend></fieldset>
 <p id="activityMessage" role="alert" hidden></p>
-<div class="toolbar actions"><span></span><div><button type="button" data-close="activity">Cancel</button> <button class="primary">Save activity</button></div></div>
+<div class="toolbar actions"><button type="button" id="calendar" hidden>Download saved calendar event</button><div><button type="button" data-close="activity">Cancel</button> <button class="primary">Save activity</button></div></div>
 </form></dialog>
 <dialog id="dataDialog" aria-labelledby="dataTitle">
 <h2 id="dataTitle">Manage data</h2><p>Records are saved in this browser. Use a JSON backup to transfer them between devices.</p>
 <div class="tools data-tools"><button id="export">Export JSON</button><button id="import">Import JSON</button><button id="csv">Review CSV import</button><button id="showArchived">View archive</button></div>
 <input id="file" type="file" accept=".json,application/json" hidden><input id="csvFile" type="file" accept=".csv,text/csv" hidden>
 <p id="dataMessage" role="status" hidden></p><button type="button" data-close="dataDialog">Close</button>
+</dialog>
+<dialog id="backupReview" aria-labelledby="backupReviewTitle">
+<form id="backupReviewForm">
+<h2 id="backupReviewTitle">Review backup conflicts</h2>
+<p>Choose which version of each conflicting application to keep. New applications will be imported when you confirm.</p>
+<div id="backupConflicts"></div>
+<p id="backupReviewMessage" role="alert" hidden></p>
+<div class="tools actions"><button type="button" data-close="backupReview">Cancel</button><button class="primary">Confirm import</button></div>
+</form>
 </dialog>
 <dialog id="csvDialog" aria-labelledby="csvTitle">
 <h2 id="csvTitle">Review CSV import</h2><p>Match columns, then select the rows you want to add. Existing records stay in place.</p>

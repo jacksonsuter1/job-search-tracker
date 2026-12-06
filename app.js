@@ -5,6 +5,12 @@ const statuses = ['Applied', 'Interviewing', 'Offer', 'Closed'];
 const tracks = ['Project & Business Coordination', 'Operations & Supply Chain', 'Data & Reporting', 'Other'];
 const outcomes = ['Accepted', 'Rejected', 'Withdrawn'];
 const kinds = ['Interview', 'Follow-up', 'Other'];
+const prepSteps = {
+  posting: 'Review the posting and research the company',
+  examples: 'Prepare relevant experience examples',
+  questions: 'Draft questions for the interviewer',
+  notes: 'Capture post-interview notes'
+};
 let view = 'Active';
 const $ = id => document.getElementById(id);
 const form = $('form');
@@ -44,7 +50,10 @@ function validateEvent(event) {
     id: event.id, kind: event.kind, date: event.date || '', time: event.time || '',
     round: String(event.round || '').slice(0,160), contact: String(event.contact || '').slice(0,160),
     location: String(event.location || '').slice(0,2000), notes: String(event.notes || '').slice(0,4000),
-    done: event.done === true
+    done: event.done === true,
+    ...(event.kind === 'Interview' ? {
+      prep: Object.keys(prepSteps).filter(step => Array.isArray(event.prep) && event.prep.includes(step))
+    } : {})
   };
 }
 function migrate(row) {
@@ -118,10 +127,10 @@ function todayET() {
   return [values.year, values.month, values.day].join('-');
 }
 const eventOrder = (a,b) => (a.date + a.time).localeCompare(b.date + b.time);
-function pending(job, today) {
+function pending(job) {
   if (job.archived || job.status === 'Closed') return [];
   return job.events.filter(event => !event.done && event.date &&
-    (event.kind === 'Follow-up' || (event.kind === 'Interview' && event.date >= today))).sort(eventOrder);
+    ['Follow-up', 'Interview'].includes(event.kind)).sort(eventOrder);
 }
 function showView(next) {
   view = next;
@@ -134,7 +143,7 @@ function render() {
   $('active').textContent = active.length;
   $('interviewing').textContent = active.filter(job => job.status === 'Interviewing').length;
   $('offers').textContent = active.filter(job => job.status === 'Offer').length;
-  const eventsByJob = new Map(jobs.map(job => [job.id, pending(job,today)]));
+  const eventsByJob = new Map(jobs.map(job => [job.id, pending(job)]));
   const queue = active.flatMap(job => eventsByJob.get(job.id).map(event => ({job,event})))
     .filter(({event}) => event.kind === 'Interview' || event.date <= today).sort((a,b) => eventOrder(a.event,b.event));
   $('queue').replaceChildren(...queue.map(({job,event}) => {
@@ -143,16 +152,17 @@ function render() {
     node.append(element('strong', event.round || event.kind),
       element('small', job.company + ' · ' + [event.date < today ? 'Overdue' : '', date(event.date), time(event.time)].filter(Boolean).join(' · '), 'task-date'));
     const actions = element('div', '', 'tools');
-    if (event.kind === 'Follow-up') {
+    if (event.kind === 'Follow-up' || event.date < today) {
       actions.append(button('Done', () => tryAction(() => {
         update(job, entry => ({...entry, events:entry.events.map(item => item.id === event.id ? {...item, done:true} : item)}));
-        message('message', 'Follow-up completed.');
+        message('message', event.kind + ' completed.');
       })), button('Reschedule', () => openActivity(job, event.kind, event)));
-    } else actions.append(button('Open', () => openActivity(job, event.kind, event)));
+    }
+    else actions.append(button('Open', () => openActivity(job, event.kind, event)));
     node.append(actions);
     return node;
   }));
-  if (!queue.length) $('queue').append(element('p', 'No follow-ups due or upcoming interviews.', 'empty'));
+  if (!queue.length) $('queue').append(element('p', 'No follow-ups due or interviews to review.', 'empty'));
   const visible = jobs.filter(job => !job.archived);
   $('tracks').replaceChildren(...tracks.map(track => {
     const row = element('div', '', 'bar');
@@ -252,7 +262,12 @@ function renderTimeline() {
     const row = element('div', '', 'event');
     const line = element('div', '', 'toolbar');
     line.append(element('strong', event.round || event.kind));
-    if (!editing.archived) line.append(button('Edit', () => openActivity(editing,event.kind,event)));
+    const controls = element('div', '', 'tools');
+    if (!editing.archived) controls.append(button('Edit', () => openActivity(editing,event.kind,event)));
+    if (event.kind === 'Interview' && event.date) {
+      controls.append(button('Download calendar event', () => tryAction(() => downloadInterview(editing,event), 'formMessage')));
+    }
+    line.append(controls);
     row.append(line, element('small',[date(event.date),time(event.time),event.kind !== 'Other' ? (event.done ? 'Completed' : 'Scheduled') : '',event.contact].filter(Boolean).join(' · ')));
     if (event.location) {
       if (safeUrl(event.location)) {
@@ -267,11 +282,60 @@ function renderTimeline() {
   if (!events.length) $('timeline').append(element('p','No activity logged yet.','empty'));
 }
 
+const easternCalendarTime = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+});
+const compactUtc = date => date.toISOString().replace(/[-:]|\.\d{3}/g, '');
+const calendarText = value => value.replaceAll('\\', '\\\\').replace(/\r\n?|\n/g, '\\n')
+  .replaceAll(',', '\\,').replaceAll(';', '\\;');
+function foldCalendarLine(line) {
+  let remaining = 75;
+  const encoder = new TextEncoder();
+  let folded = '';
+  for (const character of line) {
+    const size = encoder.encode(character).length;
+    if (size > remaining) {
+      folded += '\r\n ';
+      remaining = 74;
+    }
+    folded += character;
+    remaining -= size;
+  }
+  return folded;
+}
+function downloadInterview(job, event) {
+  let start = 'DTSTART;VALUE=DATE:' + event.date.replaceAll('-', '');
+  if (event.time) {
+    const local = event.date + ' ' + event.time;
+    const wallTime = Date.parse(event.date + 'T' + event.time + ':00Z');
+    const instant = [4, 5].map(offset => new Date(wallTime + offset * 3_600_000))
+      .find(candidate => easternCalendarTime.format(candidate) === local);
+    if (!instant) throw Error('Choose a valid Eastern Time for this interview before downloading.');
+    start = 'DTSTART:' + compactUtc(instant);
+  }
+  const uid = encodeURIComponent(job.id) + ':' + encodeURIComponent(event.id) + '@job-search-tracker';
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Job Search Tracker//Interviews//EN',
+    'BEGIN:VEVENT', 'UID:' + uid, 'DTSTAMP:' + compactUtc(new Date()), start,
+    'SUMMARY:' + calendarText(job.company + ' — ' + job.position + ' interview'),
+    ...(event.location ? ['LOCATION:' + calendarText(event.location)] : []),
+    'END:VEVENT', 'END:VCALENDAR'];
+  const url = URL.createObjectURL(new Blob([lines.map(foldCalendarLine).join('\r\n') + '\r\n'],
+    {type: 'text/calendar;charset=utf-8'}));
+  const link = element('a');
+  link.href = url;
+  link.download = 'interview.ics';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 const activityForm = $('activityForm');
 let activityTarget = null;
 function activityFields() {
   const interview = activityForm.elements.kind.value === 'Interview';
   for (const id of ['timeLabel','roundLabel','contactLabel','locationLabel']) $(id).hidden = !interview;
+  $('prepChecklist').hidden = !interview;
+  $('calendar').hidden = !interview || !activityTarget?.event?.date;
   $('completedLabel').hidden = activityForm.elements.kind.value === 'Other';
 }
 function openActivity(job, kind, event) {
@@ -282,11 +346,27 @@ function openActivity(job, kind, event) {
   activityForm.elements.date.value = event?.date || todayET();
   for (const field of ['time','round','contact','location','notes']) activityForm.elements[field].value = event?.[field] || '';
   activityForm.elements.done.checked = event?.done ?? false;
+  for (const input of $('prepChecklist').querySelectorAll('input')) {
+    input.checked = event?.prep?.includes(input.value) ?? false;
+  }
   $('activityTitle').textContent = event ? 'Edit activity' : kind === 'Other' ? 'Log activity' : 'Add ' + kind.toLowerCase();
   activityFields();
   message('activityMessage', '');
   $('activity').showModal();
 }
+for (const [step, title] of Object.entries(prepSteps)) {
+  const label = element('label');
+  const input = element('input');
+  input.type = 'checkbox';
+  input.name = 'prep';
+  input.value = step;
+  label.append(input, document.createTextNode(title));
+  $('prepChecklist').append(label);
+}
+$('calendar').onclick = () => tryAction(() => {
+  const {job, event} = activityTarget;
+  downloadInterview(job, event);
+}, 'activityMessage');
 activityForm.elements.kind.onchange = activityFields;
 activityForm.onsubmit = e => {
   e.preventDefault();
@@ -295,7 +375,7 @@ activityForm.onsubmit = e => {
     const kind = activityForm.elements.kind.value;
     const data = Object.fromEntries(new FormData(activityForm));
     const activity = validateEvent({id:event?.id ?? crypto.randomUUID(), kind, date:data.date, notes:data.notes,
-      ...(kind === 'Interview' ? {time:data.time,round:data.round,contact:data.contact,location:data.location} : {}),
+      ...(kind === 'Interview' ? {time:data.time,round:data.round,contact:data.contact,location:data.location,prep:new FormData(activityForm).getAll('prep')} : {}),
       done:kind === 'Other' || Boolean(data.done)});
     update(job, entry => ({
       ...entry,
@@ -348,7 +428,7 @@ $('data').onclick = () => { message('dataMessage',''); $('dataDialog').showModal
 $('showArchived').onclick = () => { $('dataDialog').close(); showView('Archived'); $('applicationsHeading').focus(); };
 $('export').onclick = () => {
   try {
-    const url = URL.createObjectURL(new Blob([JSON.stringify({ version: 2, jobs: load() }, null, 2)], { type: 'application/json' }));
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ version: 3, jobs: load() }, null, 2)], { type: 'application/json' }));
     const link = element('a');
     link.href = url;
     link.download = 'job-search-backup.json';
@@ -357,26 +437,94 @@ $('export').onclick = () => {
   } catch { message('dataMessage', 'Backup could not be exported.'); }
 };
 $('import').onclick = () => $('file').click();
+let backupReview = null;
+const sameRecord = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+const backupFieldNames = {
+  company: 'Company', position: 'Position', status: 'Stage', outcome: 'Outcome',
+  applied: 'Application date', track: 'Track', location: 'Location',
+  arrangement: 'Work arrangement', pay: 'Compensation', url: 'Posting link', notes: 'Notes',
+  events: 'Activity history', archived: 'Archived'
+};
+function backupValue(field, value) {
+  if (field === 'archived') return value ? 'Yes' : 'No';
+  if (field !== 'events') return value || '—';
+  return value.map(event => [
+    [event.kind, event.round, event.date, time(event.time), event.done ? 'Completed' : 'Open'].filter(Boolean).join(' · '),
+    event.contact, event.location, event.notes,
+    event.prep?.length ? 'Checklist: ' + event.prep.map(step => prepSteps[step]).join('; ') : ''
+  ].filter(Boolean).join('\n')).join('\n\n') || 'No activity';
+}
+function reviewBackup(imported, conflicts) {
+  backupReview = {imported, conflicts};
+  $('backupConflicts').replaceChildren();
+  for (const [id, {existing, incoming}] of conflicts) {
+    const group = element('fieldset', '', 'backup-conflict');
+    group.append(element('legend', existing.company + ' — ' + existing.position));
+    const list = element('dl');
+    for (const [field, label] of Object.entries(backupFieldNames)) {
+      if (sameRecord(existing[field], incoming[field])) continue;
+      list.append(element('dt', label),
+        element('dd', 'This device: ' + backupValue(field, existing[field])),
+        element('dd', 'Backup: ' + backupValue(field, incoming[field])));
+    }
+    const label = element('label', 'Version to keep');
+    const select = element('select');
+    select.required = true;
+    select.name = id;
+    select.add(new Option('Choose a version', ''));
+    select.add(new Option('Keep this device’s version', 'device'));
+    select.add(new Option('Use the backup version', 'backup'));
+    label.append(select);
+    group.append(list, label);
+    $('backupConflicts').append(group);
+  }
+  message('backupReviewMessage', '');
+  $('backupReview').showModal();
+}
+function mergeBackup(imported, conflicts = new Map(), choices = new Map()) {
+  save(current => {
+    const merged = new Map(current.map(job => [job.id, job]));
+    for (const job of imported) {
+      const existing = merged.get(job.id);
+      const reviewed = conflicts.get(job.id);
+      if (reviewed ? !sameRecord(existing, reviewed.existing) : existing && !sameRecord(existing, job)) {
+        throw Error('An application changed during import. Reopen the backup to review the latest version.');
+      }
+      if (choices.get(job.id) !== 'device') merged.set(job.id, job);
+    }
+    return [...merged.values()];
+  });
+  message('dataMessage', 'Backup imported.');
+}
+$('backupReviewForm').onsubmit = event => {
+  event.preventDefault();
+  tryAction(() => {
+    const {imported, conflicts} = backupReview;
+    const choices = new Map(new FormData($('backupReviewForm')));
+    mergeBackup(imported, conflicts, choices);
+    $('backupReview').close();
+  }, 'backupReviewMessage');
+};
+$('backupReview').onclose = () => {
+  backupReview = null;
+  $('backupConflicts').replaceChildren();
+};
 $('file').onchange = async () => {
   try {
     const file = $('file').files[0];
     if (!file) return;
     if (file.size > 5_000_000) throw Error('Choose a backup smaller than 5 MB.');
     const backup = JSON.parse(await file.text());
-    if (![1, 2].includes(backup.version)) throw Error('Choose a supported tracker backup.');
+    if (![1, 2, 3].includes(backup.version)) throw Error('Choose a supported tracker backup.');
     const imported = validate(backup.jobs);
-    save(current => {
-      const merged = new Map(current.map(job => [job.id, job]));
-      for (const job of imported) {
-        const existing = merged.get(job.id);
-        if (existing && JSON.stringify(existing) !== JSON.stringify(job)) {
-          throw Error('A matching application has different edits on this device. Keep both backups and resolve the edit before importing.');
-        }
-        merged.set(job.id, job);
-      }
-      return [...merged.values()];
-    });
-    message('dataMessage', 'Backup imported.');
+    const current = new Map(load().map(job => [job.id, job]));
+    const conflicts = new Map();
+    for (const incoming of imported) {
+      const existing = current.get(incoming.id);
+      if (existing && !sameRecord(existing, incoming)) conflicts.set(incoming.id, {existing, incoming});
+    }
+    if (conflicts.size) reviewBackup(imported, conflicts);
+    else mergeBackup(imported);
   } catch (error) { message('dataMessage', 'Import failed. ' + error.message); }
   finally { $('file').value = ''; }
 };
