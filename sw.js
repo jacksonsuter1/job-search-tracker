@@ -1,6 +1,6 @@
 const prefix = 'job-search-tracker-';
-const cacheName = prefix + '2';
-const assets = ['./', './index.html', './style.css?v=2', './app.js?v=2', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const cacheName = prefix + '3';
+const assets = ['./', './index.html', './style.css?v=3', './app.js?v=2', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const assetUrls = new Set(assets.map(path => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', event => {
