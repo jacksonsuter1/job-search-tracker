@@ -1,3 +1,4 @@
+import { connectCloud } from './cloud.js?v=5';
 'use strict';
 
 const key = 'career-search-tracker-v1';
@@ -19,7 +20,11 @@ const date = value => value ? new Intl.DateTimeFormat('en-US', { dateStyle: 'med
 const time = value => value ? new Intl.DateTimeFormat('en-US', { timeStyle: 'short', timeZone: 'UTC' }).format(new Date('2000-01-01T' + value + ':00Z')) + ' ET' : '';
 let jobs = [];
 let editing = null;
-let storageOK = true;
+let cloud;
+let user = null;
+let stopSync;
+let syncReady = false;
+let saving = false;
 
 function message(id, value) {
   $(id).textContent = value;
@@ -94,14 +99,33 @@ function validate(rows) {
   });
 }
 function load() {
-  return validate(JSON.parse(localStorage.getItem(key) ?? '[]'));
+  if (!syncReady) throw Error('Connect to the tracker before continuing.');
+  return jobs;
 }
-function save(change) {
-  if (!storageOK) throw Error('Browser storage is unavailable. Your changes could not be saved.');
-  const next = validate(change(load()));
-  localStorage.setItem(key, JSON.stringify(next));
-  jobs = next;
-  render();
+async function save(change) {
+  if (saving) throw Error('A save is still in progress.');
+  const current = load();
+  const owner = user;
+  const next = validate(change(current));
+  const previousById = new Map(current.map(job => [job.id, job]));
+  const updates = next.map(record => ({record,previous:previousById.get(record.id)}))
+    .filter(({record,previous}) => !sameRecord(record,previous));
+  if (!updates.length) return;
+  if (updates.length > 500) throw Error('Import up to 500 changed records at a time.');
+  saving = true;
+  try {
+    await cloud.commit(owner, updates, (record, previous) =>
+      sameRecord(record ? validate([record])[0] : undefined, previous));
+    if (owner !== user) throw Error('Your sign-in changed. Sign in to check the saved record.');
+    const merged = new Map(jobs.map(job => [job.id,job]));
+    for (const {record,previous} of updates) {
+      if (sameRecord(merged.get(record.id),previous)) merged.set(record.id,record);
+    }
+    jobs = [...merged.values()];
+    render();
+  } finally {
+    saving = false;
+  }
 }
 function button(title, action, label) {
   const node = element('button', title);
@@ -111,14 +135,14 @@ function button(title, action, label) {
   return node;
 }
 function update(job, transform) {
-  save(current => {
+  return save(current => {
     const previous = current.find(entry => entry.id === job.id);
     if (!previous || JSON.stringify(previous) !== JSON.stringify(job)) throw Error('This application changed. Reopen it before saving.');
     return current.map(entry => entry.id === job.id ? transform(entry) : entry);
   });
 }
-function tryAction(action, errorTarget = 'message') {
-  try { message(errorTarget, ''); action(); }
+async function tryAction(action, errorTarget = 'message') {
+  try { message(errorTarget, ''); await action(); }
   catch (error) { message(errorTarget, error.message); }
 }
 function todayET() {
@@ -153,8 +177,8 @@ function render() {
       element('small', job.company + ' · ' + [event.date < today ? 'Overdue' : '', date(event.date), time(event.time)].filter(Boolean).join(' · '), 'task-date'));
     const actions = element('div', '', 'tools');
     if (event.kind === 'Follow-up' || event.date < today) {
-      actions.append(button('Done', () => tryAction(() => {
-        update(job, entry => ({...entry, events:entry.events.map(item => item.id === event.id ? {...item, done:true} : item)}));
+      actions.append(button('Done', () => tryAction(async () => {
+        await update(job, entry => ({...entry, events:entry.events.map(item => item.id === event.id ? {...item, done:true} : item)}));
         message('message', event.kind + ' completed.');
       })), button('Reschedule', () => openActivity(job, event.kind, event)));
     }
@@ -215,8 +239,8 @@ function renderJob(job, next) {
     const requested = select.value;
     select.value = job.status;
     if (requested === 'Closed') return openEditor(job, requested);
-    tryAction(() => {
-      update(job, entry => ({...entry,status:requested}));
+    tryAction(async () => {
+      await update(job, entry => ({...entry,status:requested}));
       message('message', 'Stage updated.');
     });
   };
@@ -363,21 +387,21 @@ for (const [step, title] of Object.entries(prepSteps)) {
   label.append(input, document.createTextNode(title));
   $('prepChecklist').append(label);
 }
-$('calendar').onclick = () => tryAction(() => {
+$('calendar').onclick = () => tryAction(async () => {
   const {job, event} = activityTarget;
   downloadInterview(job, event);
 }, 'activityMessage');
 activityForm.elements.kind.onchange = activityFields;
 activityForm.onsubmit = e => {
   e.preventDefault();
-  tryAction(() => {
+  tryAction(async () => {
     const {job,event} = activityTarget;
     const kind = activityForm.elements.kind.value;
     const data = Object.fromEntries(new FormData(activityForm));
     const activity = validateEvent({id:event?.id ?? crypto.randomUUID(), kind, date:data.date, notes:data.notes,
       ...(kind === 'Interview' ? {time:data.time,round:data.round,contact:data.contact,location:data.location,prep:new FormData(activityForm).getAll('prep')} : {}),
       done:kind === 'Other' || Boolean(data.done)});
-    update(job, entry => ({
+    await update(job, entry => ({
       ...entry,
       status:kind === 'Interview' && entry.status === 'Applied' ? 'Interviewing' : entry.status,
       events:event ? entry.events.map(item => item.id === event.id ? activity : item) : [...entry.events,activity]
@@ -397,10 +421,6 @@ for (const [list, inputs] of [[statuses,[form.elements.status,$('statusFilter')]
   for (const select of inputs) for (const value of list) select.add(new Option(value || 'Choose track',value));
 }
 for (const name of ['Active','Closed','All','Archived']) $('views').append(button(name, () => showView(name)));
-try { jobs = load(); } catch {
-  storageOK = false;
-  message('message','Saved entries could not be read. Browser storage was left intact.');
-}
 $('add').onclick = () => openEditor();
 $('cancel').onclick = () => $('editor').close();
 $('log').onclick = () => openActivity(editing,'Other');
@@ -408,18 +428,18 @@ for (const close of document.querySelectorAll('[data-close]')) close.onclick = (
 form.elements.status.onchange = setOutcome;
 form.onsubmit = e => {
   e.preventDefault();
-  tryAction(() => {
+  tryAction(async () => {
     const data = Object.fromEntries(new FormData(form));
-    if (editing) update(editing, entry => ({...entry,...data}));
-    else save(current => [{...data,id:crypto.randomUUID(),events:[],archived:false},...current]);
+    if (editing) await update(editing, entry => ({...entry,...data}));
+    else await save(current => [{...data,id:crypto.randomUUID(),events:[],archived:false},...current]);
     $('editor').close();
     if (view !== 'All' && view !== 'Archived') showView(data.status === 'Closed' ? 'Closed' : 'Active');
     message('message','Application saved.');
   },'formMessage');
 };
-$('archive').onclick = () => tryAction(() => {
+$('archive').onclick = () => tryAction(async () => {
   const archived = !editing.archived;
-  update(editing, entry => ({...entry,archived}));
+  await update(editing, entry => ({...entry,archived}));
   $('editor').close();
   message('message', archived ? 'Application archived.' : 'Application restored.');
 },'formMessage');
@@ -464,7 +484,7 @@ function reviewBackup(imported, conflicts) {
     for (const [field, label] of Object.entries(backupFieldNames)) {
       if (sameRecord(existing[field], incoming[field])) continue;
       list.append(element('dt', label),
-        element('dd', 'This device: ' + backupValue(field, existing[field])),
+        element('dd', 'Synced tracker: ' + backupValue(field, existing[field])),
         element('dd', 'Backup: ' + backupValue(field, incoming[field])));
     }
     const label = element('label', 'Version to keep');
@@ -472,7 +492,7 @@ function reviewBackup(imported, conflicts) {
     select.required = true;
     select.name = id;
     select.add(new Option('Choose a version', ''));
-    select.add(new Option('Keep this device’s version', 'device'));
+    select.add(new Option('Keep the synced version', 'device'));
     select.add(new Option('Use the backup version', 'backup'));
     label.append(select);
     group.append(list, label);
@@ -481,8 +501,8 @@ function reviewBackup(imported, conflicts) {
   message('backupReviewMessage', '');
   $('backupReview').showModal();
 }
-function mergeBackup(imported, conflicts = new Map(), choices = new Map()) {
-  save(current => {
+async function mergeBackup(imported, conflicts = new Map(), choices = new Map()) {
+  await save(current => {
     const merged = new Map(current.map(job => [job.id, job]));
     for (const job of imported) {
       const existing = merged.get(job.id);
@@ -498,10 +518,10 @@ function mergeBackup(imported, conflicts = new Map(), choices = new Map()) {
 }
 $('backupReviewForm').onsubmit = event => {
   event.preventDefault();
-  tryAction(() => {
+  tryAction(async () => {
     const {imported, conflicts} = backupReview;
     const choices = new Map(new FormData($('backupReviewForm')));
-    mergeBackup(imported, conflicts, choices);
+    await mergeBackup(imported, conflicts, choices);
     $('backupReview').close();
   }, 'backupReviewMessage');
 };
@@ -524,7 +544,7 @@ $('file').onchange = async () => {
       if (existing && !sameRecord(existing, incoming)) conflicts.set(incoming.id, {existing, incoming});
     }
     if (conflicts.size) reviewBackup(imported, conflicts);
-    else mergeBackup(imported);
+    else await mergeBackup(imported);
   } catch (error) { message('dataMessage', 'Import failed. ' + error.message); }
   finally { $('file').value = ''; }
 };
@@ -538,11 +558,6 @@ $('theme').onclick = () => {
   theme(next);
   try { localStorage.setItem(key + '-theme', next); } catch {}
 };
-window.addEventListener('storage', event => {
-  if (event.key !== key && event.key !== null) return;
-  try { jobs = load(); render(); }
-  catch { storageOK = false; message('message', 'The latest browser storage could not be read.'); }
-});
 render();
 if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('./sw.js').catch(error => console.warn('Offline setup failed', error));
 
@@ -628,7 +643,7 @@ $('csvFile').onchange = async () => {
   finally { $('csvFile').value = ''; }
 };
 $('mapping').onchange = resetReview;
-$('previewCsv').onclick = () => tryAction(() => {
+$('previewCsv').onclick = () => tryAction(async () => {
   resetReview();
   const columns = Object.fromEntries(new FormData($('csvForm')));
   if (columns.company === '' || columns.position === '') throw Error('Match the Company and Position columns.');
@@ -665,10 +680,10 @@ $('previewCsv').onclick = () => tryAction(() => {
 },'csvMessage');
 $('csvForm').onsubmit = e => {
   e.preventDefault();
-  tryAction(() => {
+  tryAction(async () => {
     const selected = reviewed.filter(item => item.check.checked && item.job);
     if (!selected.length) return;
-    save(current => {
+    await save(current => {
       const merged = [...current];
       for (const {job,issue} of selected) {
         const match = duplicates(job,merged);
@@ -683,3 +698,65 @@ $('csvForm').onsubmit = e => {
     message('message',selected.length + ' application(s) imported.');
   },'csvMessage');
 };
+
+function showAccount(connected, status) {
+  $('trackerWorkspace').hidden = !connected;
+  $('data').hidden = !connected;
+  $('signInTools').hidden = !!user;
+  $('signOut').hidden = !user;
+  message('syncStatus', status);
+}
+function observeAccount(nextUser) {
+  stopSync?.();
+  user = nextUser;
+  syncReady = false;
+  jobs = [];
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  editing = null;
+  activityTarget = null;
+  resetReview();
+  render();
+  showAccount(false, user ? 'Connecting to your tracker…' : 'Sign in with Google to open your tracker.');
+  if (!user) return;
+  stopSync = cloud.watch(user, (records, fromCache) => {
+    if (nextUser !== user || (fromCache && !syncReady)) return;
+    try {
+      jobs = validate(records);
+      syncReady = true;
+      render();
+      showAccount(true, fromCache ? 'Offline. Reconnect to save changes.' : 'Synced across devices');
+    } catch {
+      syncReady = false;
+      showAccount(false, 'The saved records could not be read.');
+    }
+  }, error => {
+    if (nextUser !== user) return;
+    syncReady = false;
+    showAccount(false, error.code === 'permission-denied'
+      ? 'This Google account cannot access the tracker. Sign out and use the account that owns it.'
+      : 'Could not connect to the tracker. Reload to try again.');
+  });
+}
+async function startSync() {
+  try {
+    cloud = await connectCloud();
+    $('signIn').disabled = false;
+    cloud.observeUser(observeAccount);
+  } catch {
+    message('syncStatus', 'Could not load Google sign-in. Check your connection and reload.');
+  }
+}
+$('signIn').onclick = async () => {
+  $('signIn').disabled = true;
+  try {
+    await cloud.signIn($('rememberDevice').checked);
+  } catch (error) {
+    message('syncStatus', error.code === 'auth/popup-blocked'
+      ? 'Allow the Google sign-in pop-up or open the tracker in Safari, Chrome, or Edge.'
+      : 'Google sign-in did not complete. Try again.');
+  } finally {
+    $('signIn').disabled = false;
+  }
+};
+$('signOut').onclick = () => tryAction(() => cloud.signOut(), 'syncStatus');
+startSync();

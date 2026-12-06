@@ -12,11 +12,11 @@ Create a dedicated repository for the app source. Keep personal application reco
 
 On iPhone, open that URL in Safari and choose **Share → Add to Home Screen**. Enable **Open as Web App** if offered and tap **Add**. Use the same URL on your computer.
 
-## Data and the trial
+## Sign-in and backups
 
-The app saves records in the current browser or installed app's storage. Use **Manage data → Export JSON** and **Import JSON** to transfer entries. If the same application ID has different edits, review the changed values and choose which version to keep before confirming the import. Keep backup files private. Automatic cross-device synchronization requires a separate authenticated data store.
+Sign in with the tracker owner's Google account on each device. Applications sync through Cloud Firestore, and writes require a connection. Leave **Keep me signed in on this device** off on shared or work computers. Firestore uses an in-memory cache.
 
-Existing browser records and version 1–3 JSON backups are read in the new format. Each legacy interview, interaction, and follow-up becomes an activity. The application stays in the same browser storage.
+Use **Manage data → Export JSON** to keep a separate backup. Import supports version 1–3 backups. If the same application ID has different edits, review the values and choose which version to keep before confirming. Keep backups private. Import up to 500 changed records per operation.
 
 **Manage data → Review CSV import** matches columns and previews selectable rows before saving. Use ISO dates or month/day/year dates, and 24-hour interview times in HH:MM. Possible duplicates are deselected by default.
 

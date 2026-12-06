@@ -8,15 +8,21 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=4">
-<script defer src="app.js?v=4"></script>
+<link rel="stylesheet" href="style.css?v=5">
+<script type="module" src="app.js?v=5"></script>
 <title>Job Search Tracker</title>
 </head>
 <body>
 <nav class="rail" aria-label="Workspace"><a class="mark" href="#top" aria-label="Career Search home">CS</a><a href="#applications" aria-label="Applications" title="Applications">▤</a><a href="#attention" aria-label="Needs attention" title="Needs attention">✓</a></nav>
-<header id="top"><div class="wrap toolbar"><span class="brand">Career Search</span><div class="tools"><button id="theme" type="button">Light mode</button><button id="data" type="button">Manage data</button></div></div></header>
+<header id="top"><div class="wrap toolbar"><span class="brand">Career Search</span><div class="tools"><button id="theme" type="button">Light mode</button><button id="data" type="button" hidden>Manage data</button><button id="signOut" type="button" hidden>Sign out</button></div></div></header>
 <main class="wrap">
-<div class="hero toolbar"><h1>Job Search Tracker</h1><button class="primary" id="add">＋ Add application</button></div>
+<div class="hero"><h1>Job Search Tracker</h1>
+<p id="syncStatus" role="status">Loading secure sync…</p>
+<div id="signInTools" class="tools"><button class="primary" id="signIn" type="button" disabled>Sign in with Google</button>
+<label class="remember-device"><input id="rememberDevice" type="checkbox"> Keep me signed in on this device</label></div>
+</div>
+<div id="trackerWorkspace" hidden>
+<div class="tools"><button class="primary" id="add">＋ Add application</button></div>
 <p id="message" role="status" aria-live="polite" hidden></p>
 <section class="metrics" aria-label="Application totals">
 <div class="panel"><span>Active applications</span><strong id="active">0</strong></div>
@@ -37,6 +43,7 @@
 </section>
 <section class="panel attention" id="attention"><h2 tabindex="-1">Needs attention</h2><div id="queue"></div></section>
 <section class="panel tracks" id="breakdown"><h2>Career tracks</h2><div id="tracks"></div></section>
+</div>
 </div>
 </main>
 <dialog id="editor" aria-labelledby="editorTitle">
@@ -80,7 +87,7 @@
 <div class="toolbar actions"><button type="button" id="calendar" hidden>Download saved calendar event</button><div><button type="button" data-close="activity">Cancel</button> <button class="primary">Save activity</button></div></div>
 </form></dialog>
 <dialog id="dataDialog" aria-labelledby="dataTitle">
-<h2 id="dataTitle">Manage data</h2><p>Records are saved in this browser. Use a JSON backup to transfer them between devices.</p>
+<h2 id="dataTitle">Manage data</h2><p>Records sync through your Google account. Export JSON to keep a separate backup.</p>
 <div class="tools data-tools"><button id="export">Export JSON</button><button id="import">Import JSON</button><button id="csv">Review CSV import</button><button id="showArchived">View archive</button></div>
 <input id="file" type="file" accept=".json,application/json" hidden><input id="csvFile" type="file" accept=".csv,text/csv" hidden>
 <p id="dataMessage" role="status" hidden></p><button type="button" data-close="dataDialog">Close</button>

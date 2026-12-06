@@ -80,3 +80,11 @@ button, a[href], [role="button"], summary {
 .backup-conflict dl { margin-block: 8px; }
 .backup-conflict dd { margin: 0 0 6px; white-space: pre-wrap; }
 .backup-conflict select { width: 100%; }
+
+#syncStatus { color: var(--muted); margin-block: 8px; }
+.remember-device { display: flex; align-items: center; min-height: 44px; }
+.remember-device input { width: 19px; height: 19px; }
+#trackerWorkspace > .tools { justify-content: flex-end; margin-bottom: 12px; }
+@media (max-width: 740px), (pointer: coarse) {
+  .remember-device input { width: 44px; height: 44px; margin: 0 8px 0 0; }
+}
